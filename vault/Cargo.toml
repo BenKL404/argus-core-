@@ -1,0 +1,18 @@
+[package]
+name = "argus-vault"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Argus vault key model: a random data key, wrapped under the master password and a recovery key (Argon2id + AES-256-GCM)."
+repository = "https://github.com/BenKL404/argus-core"
+
+[dependencies]
+argon2 = "0.5"
+scrypt = "0.11"
+aes-gcm = "0.10"
+zeroize = { version = "1", features = ["zeroize_derive"] }
+rand = "0.8"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+unicode-normalization = "0.1"

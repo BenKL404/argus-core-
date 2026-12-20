@@ -1,0 +1,77 @@
+{
+  "description": "Argus vault test vectors. All byte strings are standard base64 unless named *_hex.",
+  "dek_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "password": "Mot de passe maître é",
+  "password_nfd": "Mot de passe maître é",
+  "recovery_key": "ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345-6789",
+  "recovery_key_typed": "abcd efgh jklm npqr stuv wxyz 2345 6789",
+  "material_v2": {
+    "v": 2,
+    "pw": {
+      "kdf": "argon2id",
+      "m": 19456,
+      "t": 2,
+      "p": 1,
+      "salt": "oKGio6SlpqeoqaqrrK2urw==",
+      "iv": "sLGys7S1tre4ubq7",
+      "tag": "tsf+UojWY4MOVletKw7BPw==",
+      "ct": "3c/+TZihNEGBMHO5nVIgMEcQVye5zTZeyfXcYwrmLhY="
+    },
+    "rk": {
+      "kdf": "argon2id",
+      "m": 19456,
+      "t": 2,
+      "p": 1,
+      "salt": "wMHCw8TFxsfIycrLzM3Ozw==",
+      "iv": "0NHS09TV1tfY2drb",
+      "tag": "TZJtyqYyaxG0dAWAFiZiJQ==",
+      "ct": "LYEYK44q9W1ao7NBOKgJytUokykQLQF/s9B/GenRYsQ="
+    }
+  },
+  "material_v1_scrypt": {
+    "v": 1,
+    "pw": {
+      "salt": "4OHi4+Tl5ufo6err7O3u7w==",
+      "iv": "8PHy8/T19vf4+fr7",
+      "tag": "4Y1MQa1MmV+sZcu2XG7yuw==",
+      "ct": "wQjKZPW+DJosBfJzVr8X2qmlTLVsjDoQ3erVhR46F2I="
+    },
+    "rk": {
+      "salt": "EBESExQVFhcYGRobHB0eHw==",
+      "iv": "ICEiIyQlJicoKSor",
+      "tag": "6drTOtmea6+FKJeYfvf3aQ==",
+      "ct": "GyBxFHkfwJIlW41kjrOfzt+W3ngFRTYQpFujvMPZYd0="
+    }
+  },
+  "material_out_of_bounds": {
+    "v": 2,
+    "pw": {
+      "kdf": "argon2id",
+      "m": 4194304,
+      "t": 2,
+      "p": 1,
+      "salt": "oKGio6SlpqeoqaqrrK2urw==",
+      "iv": "sLGys7S1tre4ubq7",
+      "tag": "tsf+UojWY4MOVletKw7BPw==",
+      "ct": "3c/+TZihNEGBMHO5nVIgMEcQVye5zTZeyfXcYwrmLhY="
+    },
+    "rk": {
+      "kdf": "argon2id",
+      "m": 19456,
+      "t": 2,
+      "p": 1,
+      "salt": "wMHCw8TFxsfIycrLzM3Ozw==",
+      "iv": "0NHS09TV1tfY2drb",
+      "tag": "TZJtyqYyaxG0dAWAFiZiJQ==",
+      "ct": "LYEYK44q9W1ao7NBOKgJytUokykQLQF/s9B/GenRYsQ="
+    }
+  },
+  "data": {
+    "plaintext": "ssh-password: Ex€mple",
+    "ciphertext": "MDEyMzQ1Njc4OTo7XrdoLvHqmwruxeTlqur3lMBGWe2ZDjlwXVz8iCi5exB+peM6s1Ih"
+  },
+  "legacy_guest": {
+    "plaintext": "ancienne donnée invité",
+    "ciphertext": "QEFCQ0RFRkdISUpLnxY5TGSiZeYTmx/hKlxVeaR3KOXXM96Fe68ZF0vjVH5Tb34ES2CD3w=="
+  }
+}
