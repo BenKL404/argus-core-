@@ -88,6 +88,38 @@ export const decryptTeamSecret = (teamKey: Uint8Array, payloadB64: string): stri
   return new TextDecoder().decode(plain)
 }
 
+// ── Team audit log ───────────────────────────────────────────────────────────
+
+/**
+ * Marks an audit entry encrypted under the team key. Entries written before
+ * encryption have no prefix and are plain text.
+ */
+export const AUDIT_PREFIX = 'argus-enc:v1:'
+
+/**
+ * A command typed on a shared server, as stored in the team audit log:
+ * `AUDIT_PREFIX + encryptTeamSecret(teamKey, command)`. The server keeps who,
+ * when and on which shared server; only team members can read what.
+ */
+export const encryptAuditCommand = (teamKey: Uint8Array, command: string): string =>
+  AUDIT_PREFIX + encryptTeamSecret(teamKey, command)
+
+export type AuditCommand =
+  | { kind: 'encrypted'; text: string }
+  | { kind: 'plain'; text: string }
+  | { kind: 'unreadable' }
+
+/** Reads a stored audit entry: decrypted, plain (written before encryption), or unreadable. */
+export const readAuditCommand = (teamKey: Uint8Array | null, stored: string): AuditCommand => {
+  if (!stored.startsWith(AUDIT_PREFIX)) return { kind: 'plain', text: stored }
+  if (!teamKey) return { kind: 'unreadable' }
+  try {
+    return { kind: 'encrypted', text: decryptTeamSecret(teamKey, stored.slice(AUDIT_PREFIX.length)) }
+  } catch {
+    return { kind: 'unreadable' }
+  }
+}
+
 // ── Verifying a member's public key ──────────────────────────────────────────
 
 /** An email address as used to pin keys. */

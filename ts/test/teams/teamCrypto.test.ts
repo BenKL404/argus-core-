@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import nacl from 'tweetnacl'
 import { encodeBase64 } from 'tweetnacl-util'
 import {
-  decodePublicKey, decryptTeamSecret, encryptTeamSecret, keyFingerprint, memberKeyState,
-  newTeamKey, normalizeEmail, openTeamKey, sealTeamKey,
+  AUDIT_PREFIX, decodePublicKey, decryptTeamSecret, encryptAuditCommand, encryptTeamSecret, keyFingerprint,
+  memberKeyState, newTeamKey, normalizeEmail, openTeamKey, readAuditCommand, sealTeamKey,
 } from '../../src/teams/teamCrypto'
 
 describe('team key sharing', () => {
@@ -55,5 +55,27 @@ describe('member key fingerprints', () => {
     expect(memberKeyState(pinned, 'marie@example.com', key(1))).toBe('verified')
     expect(memberKeyState(pinned, 'MARIE@example.com', key(2))).toBe('changed')
     expect(memberKeyState(pinned, 'paul@example.com', key(1))).toBe('unverified')
+  })
+})
+
+describe('team audit log', () => {
+  it('stores commands encrypted under the team key', () => {
+    const k = newTeamKey()
+    const stored = encryptAuditCommand(k, 'mysql -p S3cret!')
+    expect(stored.startsWith(AUDIT_PREFIX)).toBe(true)
+    expect(stored).not.toContain('S3cret')
+    expect(readAuditCommand(k, stored)).toEqual({ kind: 'encrypted', text: 'mysql -p S3cret!' })
+  })
+
+  it('reads entries written before encryption as plain text', () => {
+    expect(readAuditCommand(newTeamKey(), 'ls -la')).toEqual({ kind: 'plain', text: 'ls -la' })
+    expect(readAuditCommand(null, 'ls -la')).toEqual({ kind: 'plain', text: 'ls -la' })
+  })
+
+  it('reports an entry it cannot open, never its ciphertext', () => {
+    const stored = encryptAuditCommand(newTeamKey(), 'whoami')
+    expect(readAuditCommand(newTeamKey(), stored)).toEqual({ kind: 'unreadable' })
+    expect(readAuditCommand(null, stored)).toEqual({ kind: 'unreadable' })
+    expect(readAuditCommand(newTeamKey(), AUDIT_PREFIX + 'garbage')).toEqual({ kind: 'unreadable' })
   })
 })

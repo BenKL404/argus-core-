@@ -5,7 +5,7 @@ and cannot see. It also specifies the scripts Argus runs on your servers for
 the access inventory. It describes the code in this repository; where a part
 lives in the closed application, this document says so.
 
-Version: argus-core 0.1.0, matching Argus 1.8.1.
+Version: argus-core 0.2.0, matching Argus 1.8.2.
 
 ## 1. What the server sees
 
@@ -21,7 +21,8 @@ server, or anyone who takes it over, cannot read your secrets.
 | Each member's copy of a team key | No: sealed to that member's public key (§4) |
 | Shared team secrets | No: encrypted under the team key |
 | Email address, account metadata, team names, member lists and roles | **Yes** |
-| Team audit log entries (who ran which command, on which shared server) | **Yes** (§6) |
+| Team audit log: who, when, on which shared server | **Yes** |
+| Team audit log: the command itself | No: encrypted under the team key (§4.2); entries from before Argus 1.8.2 are in clear |
 | Sizes and timing of the above | Yes |
 
 ## 2. Vault
@@ -127,6 +128,17 @@ A verified key is pinned to the (lower-cased) address and kept in the
 encrypted backup. If the server later announces a different key for that
 address, the application says so and asks for verification again.
 
+### 4.2 Audit log
+
+Each command a member types on a shared server is recorded for the team's
+administrators. The command is stored as
+`"argus-enc:v1:" + base64( nonce(24) ‖ secretbox(teamKey, UTF-8(command)) )`;
+the server keeps the author, the time and the shared server in clear, since
+it enforces who may read the log. An entry without the prefix was written
+before encryption and is plain text. If the application cannot obtain the
+team key, it sends nothing rather than a plain entry. Lines typed at a hidden
+prompt (passwords) are never recorded.
+
 ## 5. Access inventory
 
 Code: `ts/src/access/`. These scripts run on your servers over SSH, with the
@@ -185,10 +197,10 @@ session to the key it used, so Argus never closes one.
 - **Removing a member does not rotate the team key.** The removed member loses
   access through the server, but if they kept the team key and later obtain
   the encrypted payloads, they can read them.
-- **The team audit log is not encrypted.** The commands members run on shared
-  servers are sent to the server in clear. A command can contain a secret.
+- **Old audit entries.** Commands recorded before Argus 1.8.2 stay in clear
+  on the server.
 - **Metadata is visible to the server**: email addresses, team names, members
-  and roles, sizes and timing.
+  and roles, who used which shared server and when, sizes and timing.
 - **Old guest data.** Builds before 2026 encrypted a guest's data under a
   fixed key (`legacy_guest_key` in `vault/`), which protected nothing beyond
   the operating system's file permissions. Current builds move such data under
