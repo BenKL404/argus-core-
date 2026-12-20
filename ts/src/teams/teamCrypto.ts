@@ -79,13 +79,18 @@ export const encryptTeamSecret = (teamKey: Uint8Array, plaintext: string): strin
   return encodeBase64(out)
 }
 
-/** Opens what `encryptTeamSecret` produced. */
-export const decryptTeamSecret = (teamKey: Uint8Array, payloadB64: string): string => {
+/**
+ * Opens what `encryptTeamSecret` produced. Given several keys (the current
+ * team key first, then the earlier ones from `openKeyHistory`), tries each.
+ */
+export const decryptTeamSecret = (teamKey: Uint8Array | Uint8Array[], payloadB64: string): string => {
   const payload = decodeBase64(payloadB64)
   const n = nacl.secretbox.nonceLength
-  const plain = nacl.secretbox.open(payload.slice(n), payload.slice(0, n), teamKey)
-  if (!plain) throw new Error('Failed to decrypt team secret')
-  return new TextDecoder().decode(plain)
+  for (const key of Array.isArray(teamKey) ? teamKey : [teamKey]) {
+    const plain = nacl.secretbox.open(payload.slice(n), payload.slice(0, n), key)
+    if (plain) return new TextDecoder().decode(plain)
+  }
+  throw new Error('Failed to decrypt team secret')
 }
 
 // ── Team audit log ───────────────────────────────────────────────────────────
@@ -109,14 +114,81 @@ export type AuditCommand =
   | { kind: 'plain'; text: string }
   | { kind: 'unreadable' }
 
-/** Reads a stored audit entry: decrypted, plain (written before encryption), or unreadable. */
-export const readAuditCommand = (teamKey: Uint8Array | null, stored: string): AuditCommand => {
+/**
+ * Reads a stored audit entry: decrypted, plain (written before encryption), or
+ * unreadable. Entries written before a rotation need the earlier keys too.
+ */
+export const readAuditCommand = (teamKey: Uint8Array | Uint8Array[] | null, stored: string): AuditCommand => {
   if (!stored.startsWith(AUDIT_PREFIX)) return { kind: 'plain', text: stored }
-  if (!teamKey) return { kind: 'unreadable' }
+  if (!teamKey || (Array.isArray(teamKey) && teamKey.length === 0)) return { kind: 'unreadable' }
   try {
     return { kind: 'encrypted', text: decryptTeamSecret(teamKey, stored.slice(AUDIT_PREFIX.length)) }
   } catch {
     return { kind: 'unreadable' }
+  }
+}
+
+// ── Rotating the team key ────────────────────────────────────────────────────
+
+const KEY = nacl.secretbox.keyLength // 32
+
+/**
+ * The team's earlier keys, newest first, encrypted under the current team key:
+ * `encryptTeamSecret(teamKey, JSON array of base64 keys)`. Members need them to
+ * read audit entries (and any secret) written before a rotation; a removed
+ * member, who never receives the new key, cannot open it.
+ */
+export const sealKeyHistory = (teamKey: Uint8Array, previousKeys: Uint8Array[]): string =>
+  encryptTeamSecret(teamKey, JSON.stringify(previousKeys.map((k) => encodeBase64(k))))
+
+/** Opens what `sealKeyHistory` produced; no history yet gives `[]`. */
+export const openKeyHistory = (teamKey: Uint8Array, sealed: string | null | undefined): Uint8Array[] => {
+  if (!sealed) return []
+  const list: unknown = JSON.parse(decryptTeamSecret(teamKey, sealed))
+  if (!Array.isArray(list)) throw new Error('Invalid key history')
+  return list.map((k) => {
+    const raw = typeof k === 'string' ? decodeBase64(k) : null
+    if (!raw || raw.length !== KEY) throw new Error('Invalid key history')
+    return raw
+  })
+}
+
+export interface TeamRotation {
+  teamKey: Uint8Array
+  /** The new team key sealed to each remaining member. */
+  members: { userId: string; encryptedTeamKey: string }[]
+  /** Every shared secret, under the new key. */
+  secrets: { serverId: string; payload: string }[]
+  /** `sealKeyHistory(newKey, [current, ...history])`. */
+  keyHistory: string
+}
+
+/**
+ * Replaces the team key when members leave: a fresh key, sealed to each
+ * remaining member's public key, every shared secret re-encrypted under it, and
+ * the replaced keys kept in the sealed history. A secret that no known key
+ * opens is passed on unchanged rather than dropped.
+ *
+ * The public keys must be ones the caller trusts (pinned, §4.1): whoever holds
+ * a key in `members` receives the new team key.
+ */
+export const rotateTeamKey = (
+  current: Uint8Array,
+  history: Uint8Array[],
+  members: { userId: string; publicKey: Uint8Array }[],
+  secrets: { serverId: string; payload: string }[],
+): TeamRotation => {
+  const teamKey = newTeamKey()
+  const known = [current, ...history]
+  return {
+    teamKey,
+    members: members.map((m) => ({ userId: m.userId, encryptedTeamKey: sealTeamKey(teamKey, m.publicKey) })),
+    secrets: secrets.map((s) => {
+      let plain: string
+      try { plain = decryptTeamSecret(known, s.payload) } catch { return s }
+      return { serverId: s.serverId, payload: encryptTeamSecret(teamKey, plain) }
+    }),
+    keyHistory: sealKeyHistory(teamKey, known),
   }
 }
 

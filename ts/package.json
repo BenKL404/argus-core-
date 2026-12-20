@@ -1,6 +1,6 @@
 {
   "name": "@argus/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Argus open core: access inventory scripts and parsers, team key sharing.",
   "license": "Apache-2.0",
   "type": "module",

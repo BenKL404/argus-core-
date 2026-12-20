@@ -139,6 +139,35 @@ before encryption and is plain text. If the application cannot obtain the
 team key, it sends nothing rather than a plain entry. Lines typed at a hidden
 prompt (passwords) are never recorded.
 
+### 4.3 Removing a member
+
+When an administrator removes members, the team key is replaced
+(`rotateTeamKey`), so a removed member who kept the old key cannot read what
+is shared afterwards:
+
+1. A fresh team key is drawn and sealed to each **remaining** member's public
+   key. The application uses the key pinned for that address (§4.1); if the
+   server announces a different one, it stops. For a member never verified on
+   this device, the key comes from the server, as it did when they were added.
+2. Every shared secret is decrypted and re-encrypted under the new key. A
+   secret that no known key opens is passed on unchanged.
+3. The replaced keys, newest first, are kept as the team's **key history**:
+   `base64( nonce(24) ‖ secretbox(newKey, JSON array of base64 keys) )`.
+   Members use it to read audit entries written before the rotation. A removed
+   member never receives the new key, so cannot open it.
+
+The server applies the removal, the new sealed keys, the re-encrypted secrets
+and the history in one transaction, and only if the request covers exactly the
+remaining members and the current secrets, at the key version the
+administrator read. The version then goes up by one; a write made with an
+older version is refused, so nothing is added under a key that was just
+replaced.
+
+What the removed member already read, or copied, stays with them: rotation
+protects what is shared afterwards. Change the passwords and keys of the
+shared servers they could use. A member who leaves by themselves does not
+rotate the key; an administrator can remove and re-add someone to force it.
+
 ## 5. Access inventory
 
 Code: `ts/src/access/`. These scripts run on your servers over SSH, with the
@@ -194,9 +223,10 @@ session to the key it used, so Argus never closes one.
 
 - **Members added before Argus 1.8.1** were not verified (§4.1). To be sure of
   them, remove them and add them again.
-- **Removing a member does not rotate the team key.** The removed member loses
-  access through the server, but if they kept the team key and later obtain
-  the encrypted payloads, they can read them.
+- **Before Argus 1.8.3, removing a member did not rotate the team key.** A
+  member removed earlier who kept the key can read what was shared until the
+  next rotation, which the next removal by an administrator performs (§4.3).
+- **A member who leaves by themselves** does not rotate the team key (§4.3).
 - **Old audit entries.** Commands recorded before Argus 1.8.2 stay in clear
   on the server.
 - **Metadata is visible to the server**: email addresses, team names, members
